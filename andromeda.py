@@ -128,7 +128,7 @@ def esercizio03():
 
         # Attiva i motori e imposta lo stato dell'astronave in movimento
         def avviaMotori(self):
-            self.motori = "Accessi"
+            self.motori = "Accesi"
             self.stato = "In Movimento"
 
         # Spegne i motori e imposta lo stato dell'astronave in attesa
@@ -276,8 +276,8 @@ def esercizio05():
 
     # Rimuove la comunicazione più recente dallo stack
     comunicazione_rimossa = stack_comunicazioni.pop()
-    if ultima_comunicazione:
-        print(f"\nRimossa Ultima Comunicazione ricevuta: {ultima_comunicazione}")
+    if comunicazione_rimossa is not None:
+        print(f"\nRimossa Ultima Comunicazione ricevuta: {comunicazione_rimossa}")
 
     # Mostra la nuova comunicazione in cima allo stack dopo la rimozione
     ultima_comunicazione = stack_comunicazioni.peek()
@@ -383,71 +383,83 @@ def esercizio06():
 
     # Rimozione di un osservatore (sala motori) e nuova simulazion
     allarme.rimuovi_observer(motori)
-    print("\nSimulzione secondo allarme:")
+    print("\nSimulazione secondo allarme:")
     allarme.attiva_allarme()
     print("\nFine secondo allarme:")
     allarme.disattiva_allarme()
 
 
+class CorpoCeleste:
+    def __init__(self, nome):
+        self.nome = nome
+        self.adiacenti = {}  # {CorpoCeleste: distanza}
+
+    def __str__(self):
+        if not self.adiacenti:
+            return f"{self.nome} non ha collegamenti."
+        righe = [f"{self.nome} è collegato a:"]
+        for corpo, distanza in self.adiacenti.items():
+            righe.append(f"  - {corpo.nome} (distanza: {distanza} anni luce)")
+        return "\n".join(righe)
+
+
+class MappaStellare:
+    def __init__(self, *, bidirezionale=False):
+        self.bidirezionale = bidirezionale
+        self.corpi_celesti = {}
+
+    def aggiungi_corpo(self, nome):
+        if nome not in self.corpi_celesti:
+            self.corpi_celesti[nome] = CorpoCeleste(nome)
+        return self.corpi_celesti[nome]
+
+    def rimuovi_corpo(self, nome):
+        corpo = self.corpi_celesti.pop(nome, None)
+        if corpo is not None:
+            for altro_corpo in self.corpi_celesti.values():
+                altro_corpo.adiacenti.pop(corpo, None)
+            corpo.adiacenti.clear()
+
+    def modifica_corpo(self, vecchio_nome, nuovo_nome):
+        if vecchio_nome in self.corpi_celesti and nuovo_nome not in self.corpi_celesti:
+            corpo = self.corpi_celesti.pop(vecchio_nome)
+            corpo.nome = nuovo_nome
+            self.corpi_celesti[nuovo_nome] = corpo
+
+    def aggiungi_percorso(self, origine, destinazione, distanza):
+        try:
+            partenza = self.corpi_celesti[origine]
+            arrivo = self.corpi_celesti[destinazione]
+        except KeyError as errore:
+            raise ValueError(f"Corpo celeste sconosciuto: {errore.args[0]}") from errore
+
+        partenza.adiacenti[arrivo] = distanza
+        if self.bidirezionale:
+            arrivo.adiacenti[partenza] = distanza
+
+    def rimuovi_percorso(self, origine, destinazione):
+        partenza = self.corpi_celesti.get(origine)
+        arrivo = self.corpi_celesti.get(destinazione)
+        if partenza is None or arrivo is None:
+            return
+
+        partenza.adiacenti.pop(arrivo, None)
+        if self.bidirezionale:
+            arrivo.adiacenti.pop(partenza, None)
+
+    def __str__(self):
+        return "\n\n".join(str(corpo) for corpo in self.corpi_celesti.values())
+
+
 def esercizio07():
     """Mappa stellare bidirezionale."""
-    # Mappa spaziale dell'astronave Andromeda rappresentata con liste di adiacenza (grafo non orientato)
+    nomi_pianeti = ["Zyther", "Quaxon", "Woburn", "Vulcan", "Talos", "Sirius", "Remulak", "Orion", "Nebulon"]
 
-    class CorpoCeleste:
-        # Inizializza un corpo celeste con un nome e un dizionario di corpi collegati con la distanza
-        def __init__(self, nome):
-            self.nome = nome
-            self.adiacenti = {} # {CorpoCeleste: distanza}
-
-        # Crea un collegamento tra questo corpo e un altro, specificando la distanza
-        def aggiungi_collegamento(self, altro_corpo, distanza):
-            self.adiacenti[altro_corpo] = distanza
-
-        # Rimuove il collegamento da questo corpo verso un altro, se esistente
-        def rimuovi_collegamento(self, altro_corpo):
-            if altro_corpo in self.adiacenti:
-                del self.adiacenti[altro_corpo]
-
-        # Rappresentazione testuale del corpo celeste e dei suoi collegamenti
-        def __str__(self):
-            adiacenze = ", ".join([f"{corpo.nome} (distanza: {distanza} Anni Luce)" for corpo, distanza in self.adiacenti.items()])
-            return f"{self.nome} -> {adiacenze}"
-
-    class MappaStellare:
-        def __init__(self):
-            self.corpi_celesti = {} # Mappa dei nomi ai rispettivi oggetti CorpoCeleste
-
-        # Aggiunge un nuovo corpo alla mappa e lo restituisce
-        def aggiungi_corpo_celeste(self, nome):
-            corpo = CorpoCeleste(nome)
-            self.corpi_celesti[nome] = corpo
-            return corpo
-
-        # Rimuove un corpo dalla mappa, eliminando anche tutti i collegamenti verso di esso
-        def rimuovi_corpo_celeste(self, nome):
-            if nome in self.corpi_celesti:
-                # Rimuove questo corpo da tutti gli adiacenti degli altri
-                for corpo in self.corpi_celesti.values():
-                    corpo.rimuovi_collegamento(self.corpi_celesti[nome])
-                del self.corpi_celesti[nome]
-
-        # Crea un collegamento bidirezionale tra due corpi celesti
-        def aggiungi_percorso(self, nome_a, nome_b, distanza):
-            if nome_a in self.corpi_celesti and nome_b in self.corpi_celesti:
-                self.corpi_celesti[nome_a].aggiungi_collegamento(self.corpi_celesti[nome_b], distanza)
-                self.corpi_celesti[nome_b].aggiungi_collegamento(self.corpi_celesti[nome_a], distanza)
-
-        # Rappresentazione testuale dell'intera mappa stellare
-        def __str__(self):
-            return "\n".join(str(corpo) for corpo in self.corpi_celesti.values())
-
-    nomi_pianeti = ["Zyther", "Quaxon", "Woburn", "Vulcan", "Talos", "Sirius", "Remulak", "Orion"]
-
-    mappa = MappaStellare()
+    mappa = MappaStellare(bidirezionale=True)
 
     # Aggiunge tutti i pianeti alla mappa
     for nome in nomi_pianeti:
-        mappa.aggiungi_corpo_celeste(nome)
+        mappa.aggiungi_corpo(nome)
 
     # Aggiunge collegamenti bidirezionali tra i pianeti con relative distanze
     mappa.aggiungi_percorso("Zyther", "Quaxon", 2.5)
@@ -463,90 +475,13 @@ def esercizio07():
     print(mappa)
 
     # Rimuove il pianeta 'Quaxon' dalla mappa (inclusi tutti i suoi collegamenti)
-    mappa.rimuovi_corpo_celeste("Quaxon")
+    mappa.rimuovi_corpo("Quaxon")
     print("Rimosso il pianeta Quaxon")
     print(mappa)
 
 
 def esercizio07_2():
     """Mappa stellare unidirezionale."""
-    # Mappa spaziale dell'astronave Andromeda rappresentata con liste di adiacenza
-
-    class CorpoCeleste:
-        # Inizializza un corpo celeste con un nome e una lista di collegamenti adiacenti (dizionari)
-        def __init__(self, nome):
-            self.nome = nome
-            self.adiacenti = {}  # Dizionario dei collegamenti: {nome_altro_corpo: distanza}
-
-        # Aggiunge un collegamento tra questo corpo celeste e un altro
-        def aggiungi_collegamento(self, nome_destinazione, distanza):
-            self.adiacenti[nome_destinazione] = distanza
-
-        # Rimuove un collegamento verso un altro corpo celeste, se esiste
-        def rimuovi_collegamento(self, nome_destinazione):
-            if nome_destinazione in self.adiacenti:
-                del self.adiacenti[nome_destinazione]
-
-        # Restituisce una stringa che descrive i collegamenti del corpo celeste
-        def __str__(self):
-            if not self.adiacenti:
-                return f"{self.nome} non ha collegamenti."
-            risultato = f"{self.nome} è collegato a:\n"
-            for nome, distanza in self.adiacenti.items():
-                risultato += f"  - {nome} (distanza: {distanza} Anni Luce)\n"
-            return risultato.strip()
-
-
-    class MappaStellare:
-        def __init__(self):
-            self.grafo = {}  # Dizionario dei corpi celesti nella mappa: {nome_corpo: CorpoCeleste}
-
-        # Aggiunge un nuovo corpo celeste alla mappa, se non esiste già
-        def aggiungi_corpo(self, nome):
-            if nome not in self.grafo:
-                self.grafo[nome] = CorpoCeleste(nome)
-
-        # Rimuove un corpo celeste e tutti i collegamenti verso di esso da altri corpi
-        def rimuovi_corpo(self, nome):
-            if nome in self.grafo:
-                # Elimina i riferimenti da altri corpi a questo
-                for corpo in self.grafo.values():
-                    corpo.rimuovi_collegamento(nome)
-                del self.grafo[nome]
-
-        # Modifica il nome di un corpo celeste, aggiornando anche tutti i collegamenti esistenti
-        def modifica_corpo(self, vecchio_nome, nuovo_nome):
-            if vecchio_nome in self.grafo and nuovo_nome not in self.grafo:
-                corpo = self.grafo.pop(vecchio_nome)
-                corpo.nome = nuovo_nome
-                self.grafo[nuovo_nome] = corpo
-                # Aggiorna tutti i collegamenti degli altri corpi che puntavano al vecchio nome
-                for altro_corpo in self.grafo.values():
-                    if vecchio_nome in altro_corpo.adiacenti:
-                        distanza = altro_corpo.adiacenti.pop(vecchio_nome)
-                        altro_corpo.adiacenti[nuovo_nome] = distanza
-
-        # Aggiunge un percorso (collegamento) unidirezionale tra due corpi celesti, se esistono entrambi
-        def aggiungi_percorso(self, origine, destinazione, distanza):
-            if origine in self.grafo and destinazione in self.grafo:
-                self.grafo[origine].aggiungi_collegamento(destinazione, distanza)
-
-        # Rimuove un percorso (collegamento) unidirezionale da un corpo celeste a un altro
-        def rimuovi_percorso(self, origine, destinazione):
-            if origine in self.grafo:
-                self.grafo[origine].rimuovi_collegamento(destinazione)
-
-        # Stampa una rappresentazione testuale dell'intera mappa stellare
-        def mostra_mappa(self):
-            for corpo in self.grafo.values():
-                print(corpo)
-                print()
-
-
-    # -------------------------
-    # Esempio di utilizzo
-    # -------------------------
-
     mappa = MappaStellare()
 
     # Aggiunge tre corpi celesti alla mappa
@@ -560,17 +495,23 @@ def esercizio07_2():
     mappa.aggiungi_percorso("Marte", "Alpha Centauri", 4.0)
 
     # Visualizza la mappa attuale
-    mappa.mostra_mappa()
+    print(mappa)
 
     # Rimuove il collegamento dalla Terra a Marte e mostra la mappa aggiornata
     mappa.rimuovi_percorso("Terra", "Marte")
     print("\nDopo la rimozione del percorso Terra -> Marte:\n")
-    mappa.mostra_mappa()
+    print(mappa)
 
-    # Cambia il nome di 'Alpha Centauri' in 'ProximaCentauri' e mostra la mappa aggiornata
+    # Cambia il nome di 'Alpha Centauri' in 'Proxima Centauri' e mostra la mappa aggiornata
     mappa.modifica_corpo("Alpha Centauri", "Proxima Centauri")
     print("\nDopo la modifica del nome Alpha Centauri in Proxima Centauri:\n")
-    mappa.mostra_mappa()
+    print(mappa)
+
+
+NOME_ANALISI = "Analisi dati"
+NOME_RACCOLTA = "Raccolta dati"
+NOME_STANDBY = "Standby"
+NOME_MANUTENZIONE = "Manutenzione"
 
 
 def esercizio08():
@@ -586,19 +527,19 @@ def esercizio08():
 
     class StatoAnalisi(StatoModulo):
         def handle_request(self, contesto):
-            print(f"[{contesto.nome} - è in stato di analisi dei dati.")
+            print(f"[{contesto.nome} - {NOME_ANALISI}] Sta analizzando i dati.")
 
     class StatoRaccoltaDati(StatoModulo):
         def handle_request(self, contesto):
-            print(f"[{contesto.nome} - è in stato di analisi dei dati.")
+            print(f"[{contesto.nome} - {NOME_RACCOLTA}] Sta raccogliendo dati.")
 
     class StatoStandby(StatoModulo):
         def handle_request(self, contesto):
-            print(f"[{contesto.nome} - è in standby.")
+            print(f"[{contesto.nome} - {NOME_STANDBY}] È in standby.")
 
     class StatoManutenzione(StatoModulo):
         def handle_request(self, contesto):
-            print(f"[{contesto.nome} - è in manutenzione.")
+            print(f"[{contesto.nome} - {NOME_MANUTENZIONE}] È in manutenzione.")
 
     # Classe contestuale che cambia comportamento a seconda dello stato
     class ModuloScientifico:
@@ -667,36 +608,36 @@ def esercizio08_2():
     # --- Stati concreti ---
     class StatoRaccoltaDati(StatoModulo):
         def handle(self):
-            print(f"[{self.modulo.nome} - Raccolta] Sta raccogliendo dati...")
+            print(f"[{self.modulo.nome} - {NOME_RACCOLTA}] Sta raccogliendo dati...")
             # logica custom, poi transizione
             self.modulo.set_stato(StatoAnalisi())
 
         def descrizione(self):
-            return "Raccolta Dati"
+            return NOME_RACCOLTA
 
     class StatoAnalisi(StatoModulo):
         def handle(self):
-            print(f"[{self.modulo.nome} - Analisi] Sta analizzando i dati...")
+            print(f"[{self.modulo.nome} - {NOME_ANALISI}] Sta analizzando i dati...")
             self.modulo.set_stato(StatoStandby())
 
         def descrizione(self):
-            return "Analisi Dati"
+            return NOME_ANALISI
 
     class StatoStandby(StatoModulo):
         def handle(self):
-            print(f"[{self.modulo.nome} - Standby] In attesa di istruzioni.")
+            print(f"[{self.modulo.nome} - {NOME_STANDBY}] In attesa di istruzioni.")
             # può restare o cambiare esternamente
 
         def descrizione(self):
-            return "Standby"
+            return NOME_STANDBY
 
     class StatoManutenzione(StatoModulo):
         def handle(self):
-            print(f"[{self.modulo.nome} - Manutenzione] Esecuzione manutenzione...")
+            print(f"[{self.modulo.nome} - {NOME_MANUTENZIONE}] Esecuzione manutenzione...")
             self.modulo.set_stato(StatoStandby())
 
         def descrizione(self):
-            return "Manutenzione"
+            return NOME_MANUTENZIONE
 
     # --- Contesto (Context class) ---
     class ModuloScientifico:
@@ -799,56 +740,70 @@ def esercizio09():
     astronave_andromeda.operazione()
 
 
+class ModuloSpaziale:
+    def __init__(self, nome, tipo, funzione):
+        self.nome = nome
+        self.tipo = tipo
+        self.funzione = funzione
+
+    def __str__(self):
+        return f"[{self.tipo}] {self.nome} → {self.funzione}"
+
+
+class ModuloEsplorazione(ModuloSpaziale):
+    def __init__(self, nome="Modulo Esplorazione", funzione="Esplora nuovi settori spaziali"):
+        super().__init__(nome, "Esplorazione", funzione)
+
+
+class ModuloDifesa(ModuloSpaziale):
+    def __init__(self, nome="Modulo Difesa", funzione="Proteggere l'astronave da minacce"):
+        super().__init__(nome, "Difesa", funzione)
+
+
+class ModuloRicerca(ModuloSpaziale):
+    def __init__(self, nome="Modulo Ricerca", funzione="Condurre ricerche scientifiche"):
+        super().__init__(nome, "Ricerca", funzione)
+
+
+class ModuloSupportoVitale(ModuloSpaziale):
+    def __init__(
+        self,
+        nome="Modulo Supporto Vitale",
+        funzione="Fornire supporto vitale all'equipaggio",
+    ):
+        super().__init__(nome, "Supporto Vitale", funzione)
+
+
+class Creazione(ABC):
+    @abstractmethod
+    def crea_modulo(self, tipo_modulo, nome=None, funzione=None) -> ModuloSpaziale:
+        pass
+
+
+class FactoryModuliSpaziali(Creazione):
+    _TIPI = {
+        "esplorazione": ModuloEsplorazione,
+        "difesa": ModuloDifesa,
+        "ricerca": ModuloRicerca,
+        "supporto vitale": ModuloSupportoVitale,
+        "supporto": ModuloSupportoVitale,
+    }
+
+    def crea_modulo(self, tipo_modulo, nome=None, funzione=None) -> ModuloSpaziale:
+        tipo = tipo_modulo.strip().casefold()
+        if tipo not in self._TIPI:
+            raise ValueError(f"Tipo modulo non valido: {tipo_modulo}")
+
+        dettagli = {}
+        if nome is not None:
+            dettagli["nome"] = nome
+        if funzione is not None:
+            dettagli["funzione"] = funzione
+        return self._TIPI[tipo](**dettagli)
+
+
 def esercizio10():
     """Creazione di moduli standard (Factory Method)."""
-    # Factory Method Pattern
-
-
-    # ModuloSpaziale funge da 'Product' nel Factory Method Pattern
-    class ModuloSpaziale():
-        def __init__(self, nome, tipo, funzione):
-            self.nome = nome
-            self.tipo = tipo
-            self.funzione = funzione
-
-    # Ogni sottoclasse è un 'ConcreteProduct' specializzato
-    class ModuloEsplorazione(ModuloSpaziale):
-        def __init__(self):
-            super().__init__("Modulo Esplorazione", "Esplorazione", "Esplora nuovi settori spaziali")
-
-    class ModuloDifesa(ModuloSpaziale):
-        def __init__(self):
-            super().__init__("Modulo Difesa", "Difesa", "Proteggere l'astronave da minaccie")
-
-    class ModuloRicerca(ModuloSpaziale):
-        def __init__(self):
-            super().__init__("Modulo Ricerca", "Ricerca", "Condurre ricerche scientifiche")
-
-    class ModuloSupportoVitale(ModuloSpaziale):
-        def __init__(self):
-            super().__init__("Modulo Supporto Vitale", "Supporto Vitale", "Fornire supporto vitale all'equipaggio")
-
-    # Creazione definisce il metodo factory 'Creator' che dev'essere implementato
-    class Creazione(ABC):
-        @abstractmethod
-        def crea_modulo(self, tipo_modulo):
-            pass
-
-    # FactoryModuliSpaziali implementa il metodo 'Concrete Creator' per costruire il modulo giusto
-    class FactoryModuliSpaziali(Creazione):
-        def crea_modulo(self, tipo_modulo):
-            if tipo_modulo == "Esplorazione":
-                return ModuloEsplorazione()
-            if tipo_modulo == "Difesa":
-                return ModuloDifesa()
-            if tipo_modulo == "Ricerca":
-                return ModuloRicerca()
-            if tipo_modulo == "Supporto Vitale":
-                return ModuloSupportoVitale()
-            else:
-                raise ValueError(f"Tipo modulo non valido: {tipo_modulo}")
-
-    #Test
     factory = FactoryModuliSpaziali()
 
     # Moduli
@@ -859,6 +814,9 @@ def esercizio10():
     modulo_ricerca = factory.crea_modulo("Ricerca")
     print(f"Modulo creato: {modulo_ricerca.nome}")
 
+    modulo_supporto = factory.crea_modulo("Supporto Vitale")
+    print(f"Modulo creato: {modulo_supporto.nome}")
+
     try:
         factory.crea_modulo("Non Valid")
     except ValueError as e:
@@ -867,57 +825,6 @@ def esercizio10():
 
 def esercizio10_2():
     """Creazione di moduli personalizzati (Factory Method)."""
-    # Factory Method Pattern
-
-
-    # ModuloSpaziale funge da 'Product' nel Factory Method Pattern
-    class ModuloSpaziale():
-        def __init__(self, nome, tipo, funzione):
-            self.nome = nome
-            self.tipo = tipo
-            self.funzione = funzione
-
-        def __str__(self):
-            return f"[{self.tipo}] {self.nome} → {self.funzione}"
-
-    # Ogni sottoclasse è un 'ConcreteProduct' specializzato
-    class ModuloEsplorazione(ModuloSpaziale):
-        def __init__(self, nome, funzione):
-            super().__init__(nome, "Esplorazione", funzione)
-
-    class ModuloDifesa(ModuloSpaziale):
-        def __init__(self, nome, funzione):
-            super().__init__(nome, "Difesa", funzione)
-
-    class ModuloRicerca(ModuloSpaziale):
-        def __init__(self, nome, funzione):
-            super().__init__(nome, "Ricerca", funzione)
-
-    class ModuloSupportoVitale(ModuloSpaziale):
-        def __init__(self, nome, funzione):
-            super().__init__(nome, "Supporto Vitale", funzione)
-
-    # Creazione definisce il metodo factory 'Creator' che dev'essere implementato
-    class Creazione(ABC):
-        @abstractmethod
-        def crea_modulo(self, tipo_modulo: str, nome: str, funzione: str) -> ModuloSpaziale:
-            pass
-
-    # FactoryModuliSpaziali implementa il metodo 'Concrete Creator' per costruire il modulo giusto
-    class FactoryModuliSpaziali(Creazione):
-        def crea_modulo(self, tipo_modulo: str, nome: str, funzione: str) -> ModuloSpaziale:
-            tipo = tipo_modulo.lower()
-            if tipo == "esplorazione":
-                return ModuloEsplorazione(nome, funzione)
-            elif tipo == "difesa":
-                return ModuloDifesa(nome, funzione)
-            elif tipo == "ricerca":
-                return ModuloRicerca(nome, funzione)
-            elif tipo == "supporto":
-                return ModuloSupportoVitale(nome, funzione)
-            else:
-                raise ValueError(f"Tipo modulo non supportato: {tipo_modulo}")
-
     # Istanza della factory
     factory = FactoryModuliSpaziali()
 
@@ -925,7 +832,7 @@ def esercizio10_2():
     modulo1 = factory.crea_modulo("esplorazione", "Andromeda I", "Mappatura satellitare")
     modulo2 = factory.crea_modulo("difesa", "Guardian", "Sistema antimissile")
     modulo3 = factory.crea_modulo("ricerca", "Lab-X", "Analisi biologica")
-    modulo4 = factory.crea_modulo("supporto", "Eden", "Controllo ambientale")
+    modulo4 = factory.crea_modulo("Supporto Vitale", "Eden", "Controllo ambientale")
 
     # Output testuale dei moduli creati
     print(modulo1)
